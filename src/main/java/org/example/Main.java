@@ -1,10 +1,13 @@
 package org.example;
 
 import java.lang.reflect.Array;
+import java.nio.charset.StandardCharsets;
+import java.security.*;
 import java.util.ArrayList;
+import java.util.Base64;
 
 public class Main {
-    public static void main() {
+    public static void main() throws Exception {
         ArrayList<Coin> coins = new ArrayList<>();
         coins.add(new Coin("Son", 2));
         coins.add(new Coin("Son", 5));
@@ -14,6 +17,37 @@ public class Main {
         send("Son", "Father", 6, coins);
         System.out.println(balance("Father", coins));
         System.out.println(balance("Son", coins));
+
+        // 1. Get an instance of KeyPairGenerator for your desired algorithm (e.g., "RSA" or "EC")
+        KeyPairGenerator keyGen = KeyPairGenerator.getInstance("Ed25519");
+
+
+        // 3. Generate the KeyPair
+        KeyPair sonKeyPair = keyGen.generateKeyPair();
+
+        // 4. Extract the individual keys
+        PublicKey sonPublicKey = sonKeyPair.getPublic();
+        PrivateKey sonPrivateKey = sonKeyPair.getPrivate();
+
+        KeyPair fatherKeyPair = keyGen.generateKeyPair();
+        PublicKey fatherPublicKey = fatherKeyPair.getPublic();
+        PrivateKey fatherPrivateKey = fatherKeyPair.getPrivate();
+
+        ArrayList<CoinID> coinIDs = new ArrayList<>();
+        coinIDs.add(new CoinID("a".repeat(64), 0));
+        ArrayList<TxOutput> outputs = new ArrayList<>();
+        outputs.add(new TxOutput(sonPublicKey, 3));
+        outputs.add(new TxOutput(fatherPublicKey, 7));
+        Transaction firstTransaction = new Transaction(coinIDs, outputs);
+        firstTransaction.sign(sonPrivateKey);
+        System.out.println("Verify transaction approved by son: " + firstTransaction.verify(sonPublicKey));
+        System.out.println("Verify transaction not approved by father: " + firstTransaction.verify(fatherPublicKey));
+        System.out.println("Transaction ID" + firstTransaction.getId());
+        System.out.println("Transaction ID len" + firstTransaction.getId().length());
+
+        outputs.set(0, new TxOutput(sonPublicKey, 1));
+        System.out.println("Verify changed transaction data for already approved transaction will not work: " + firstTransaction.verify(sonPublicKey));
+
 
     }
 
@@ -27,7 +61,7 @@ public class Main {
     }
 
     public static boolean send(String sender, String reciever, long amt, ArrayList<Coin> coins) {
-        if(amt <= 0) {
+        if (amt <= 0) {
             return false;
         }
         long running_total = 0;
